@@ -32,6 +32,13 @@ import { moreInfoControlStyle } from "../components/more-info-control-style";
 
 type Mode = "position" | "button";
 
+// Device classes representing discrete open/close doors, where buttons are a
+// safer default interaction than a position slider.
+const DISCRETE_DEVICE_CLASSES = ["door", "garage", "gate"];
+
+const isDiscreteCover = (stateObj: CoverEntity) =>
+  DISCRETE_DEVICE_CLASSES.includes(stateObj.attributes.device_class ?? "");
+
 @customElement("more-info-cover")
 class MoreInfoCover extends LitElement {
   @state()
@@ -54,15 +61,31 @@ class MoreInfoCover extends LitElement {
     this._mode = ev.currentTarget.mode;
   }
 
+  private _renderModeToggle(mode: Mode) {
+    return html`
+      <ha-icon-button-toggle
+        .label=${this._localize(
+          `ui.dialogs.more_info_control.cover.switch_mode.${mode}`
+        )}
+        .selected=${this._mode === mode}
+        .path=${mode === "position" ? mdiMenu : mdiSwapVertical}
+        .mode=${mode}
+        @click=${this._setMode}
+      ></ha-icon-button-toggle>
+    `;
+  }
+
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
     if (changedProps.has("stateObj") && this.stateObj) {
       const entityId = this.stateObj.entity_id;
       const oldEntityId = changedProps.get("stateObj")?.entity_id;
       if (!this._mode || entityId !== oldEntityId) {
-        this._mode = coverSupportsAnyPosition(this.stateObj)
-          ? "position"
-          : "button";
+        this._mode =
+          !isDiscreteCover(this.stateObj) &&
+          coverSupportsAnyPosition(this.stateObj)
+            ? "position"
+            : "button";
       }
     }
   }
@@ -179,24 +202,13 @@ class MoreInfoCover extends LitElement {
             (supportsOpenClose || supportsTilt)
               ? html`
                   <ha-icon-button-group>
-                    <ha-icon-button-toggle
-                      .label=${this._localize(
-                        `ui.dialogs.more_info_control.cover.switch_mode.position`
-                      )}
-                      .selected=${this._mode === "position"}
-                      .path=${mdiMenu}
-                      .mode=${"position"}
-                      @click=${this._setMode}
-                    ></ha-icon-button-toggle>
-                    <ha-icon-button-toggle
-                      .label=${this._localize(
-                        `ui.dialogs.more_info_control.cover.switch_mode.button`
-                      )}
-                      .selected=${this._mode === "button"}
-                      .path=${mdiSwapVertical}
-                      .mode=${"button"}
-                      @click=${this._setMode}
-                    ></ha-icon-button-toggle>
+                    ${
+                      isDiscreteCover(this.stateObj)
+                        ? html`${this._renderModeToggle("button")}
+                          ${this._renderModeToggle("position")}`
+                        : html`${this._renderModeToggle("position")}
+                          ${this._renderModeToggle("button")}`
+                    }
                   </ha-icon-button-group>
                 `
               : nothing
